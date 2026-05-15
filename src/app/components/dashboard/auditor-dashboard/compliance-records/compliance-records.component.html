@@ -1,0 +1,141 @@
+﻿<div class="dashboard-container">
+    <app-sidebar role="AUDITOR"></app-sidebar>
+
+    <main class="main-content">
+        <header class="topbar">
+            <h1>Compliance & Audits</h1>
+            <div class="topbar-right">
+                <span class="bell">🔔</span>
+                <span class="role-chip">Compliance</span>
+                <button class="logout-btn"><i class="fas fa-sign-out-alt"></i> Sign out</button>
+            </div>
+        </header>
+
+        <div class="page-content">
+            <div class="page-header">
+                <div>
+                    <h2>Compliance Records</h2>
+                    <p>Monitor adherence to disaster management policies across all operations.</p>
+                </div>
+                <button class="btn-primary" (click)="openCreateModal()">
+                    <i class="fas fa-plus"></i> New Compliance Record
+                </button>
+            </div>
+
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Record ID</th>
+                            <th>Entity Type</th>
+                            <th>Entity ID</th>
+                            <th>Audit Date</th>
+                            <th>Status</th>
+                            <th>Notes</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngIf="loadingRecords">
+                            <td colspan="7" class="px-6 py-8 text-center text-gray-500">Loading compliance records...</td>
+                        </tr>
+                        <tr *ngIf="!loadingRecords && recordsError">
+                            <td colspan="7" class="px-6 py-8 text-center text-red-600">{{ recordsError }}</td>
+                        </tr>
+                        <tr *ngFor="let record of records" class="hover:bg-gray-50 transition-colors">
+                            <td class="px-6 py-4 text-blue-600 font-medium">{{ record.id }}</td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">{{ record.type }}</span>
+                            </td>
+                            <td class="px-6 py-4">{{ record.entityId }}</td>
+                            <td class="px-6 py-4 text-gray-500">{{ record.date }}</td>
+                            <td class="px-6 py-4">
+                                <span *ngIf="record.result === 'COMPLIANT'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                    <svg class="mr-1.5 h-2 w-2 text-green-400" fill="currentColor" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" /></svg>
+                                    Compliant
+                                </span>
+                                <span *ngIf="record.result === 'NONCOMPLIANT'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                    <svg class="mr-1.5 h-2 w-2 text-red-400" fill="currentColor" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" /></svg>
+                                    Non-Compliant
+                                </span>
+                                <span *ngIf="record.result === 'PENDINGREVIEW'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                    <svg class="mr-1.5 h-2 w-2 text-yellow-500" fill="currentColor" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" /></svg>
+                                    Pending Review
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-gray-500 max-w-xs truncate" [title]="record.notes">{{ record.notes }}</td>
+                            <td class="px-6 py-4 actions-cell">
+                                <button type="button" class="btn-edit" (click)="openEditModal(record.raw || record)">Edit</button>
+                            </td>
+                        </tr>
+                        <tr *ngIf="!loadingRecords && !recordsError && records.length === 0">
+                            <td colspan="7" class="px-6 py-8 text-center text-gray-500">No compliance records found.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <div *ngIf="showModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>{{ isEditMode ? 'Edit Compliance Record' : 'New Compliance Record' }}</h2>
+                <button type="button" (click)="closeModal()" class="close-modal">&times;</button>
+            </div>
+
+            <form (ngSubmit)="submitRecord()" class="modal-form">
+                <div class="input-group">
+                    <label>Entity Type</label>
+                    <select name="type" [(ngModel)]="newRecord.type" (change)="onTypeChange()">
+                        <option value="PROGRAM">Recovery Program</option>
+                        <option value="RELIEF">Relief Distribution</option>
+                        <option value="EMERGENCY">Emergency Response</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label>Officer ID</label>
+                    <input type="text" [value]="newRecord.officerId || 'Resolving from token email...'" disabled>
+                </div>
+
+                <div class="input-group input-group-full">
+                    <label>Search Entity</label>
+                    <input type="text" name="search" [(ngModel)]="entitySearch" (input)="onEntitySearchInput()" placeholder="Search...">
+                </div>
+
+                <div class="input-group input-group-full">
+                    <label>Select Target</label>
+                    <input type="text" name="entityPicker" [(ngModel)]="entitySearch" (focus)="openEntitySuggestions()" placeholder="Search and pick an item...">
+                    <input type="hidden" name="entityId" [(ngModel)]="newRecord.entityId" required>
+                    <div *ngIf="entityDropdownOpen && filteredEntities.length" class="suggestions-list">
+                        <button type="button" *ngFor="let entity of filteredEntities" (click)="selectEntity(entity)" class="suggestion-item">
+                            <div>{{ getEntityDisplay(entity) }}</div>
+                            <div class="suggestion-meta">ID: {{ getEntityId(entity) }}</div>
+                        </button>
+                    </div>
+                    <div *ngIf="entityDropdownOpen && !filteredEntities.length" class="suggestions-empty">No matching entities.</div>
+                </div>
+
+                <div class="input-group">
+                    <label>Compliance Status</label>
+                    <div class="status-choices">
+                        <label><input type="radio" name="result" [(ngModel)]="newRecord.result" value="COMPLIANT"> Compliant</label>
+                        <label><input type="radio" name="result" [(ngModel)]="newRecord.result" value="PENDINGREVIEW"> Pending</label>
+                        <label><input type="radio" name="result" [(ngModel)]="newRecord.result" value="NONCOMPLIANT"> Non-Compliant</label>
+                    </div>
+                </div>
+
+                <div class="input-group input-group-full">
+                    <label>Notes / Evidence</label>
+                    <textarea name="notes" [(ngModel)]="newRecord.notes" rows="3" placeholder="Provide justification or references to evidence..."></textarea>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" (click)="closeModal()">Cancel</button>
+                    <button type="submit" class="btn-submit" [disabled]="!newRecord.entityId">{{ isEditMode ? 'Update Record' : 'Save Record' }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
